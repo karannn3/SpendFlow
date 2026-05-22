@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{{ "Create Account" if mode == "register" else "Sign In" }} | SpendFlow</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
+  </head>
+  <body class="auth-body">
+    <main class="auth-shell">
+      <section class="auth-hero">
+        <a class="brand auth-brand" href="{{ url_for('login') }}" aria-label="SpendFlow">
+          <span class="brand-mark">S</span>
+          <span>
+            <strong>SpendFlow</strong>
+            <small>Expense OS</small>
+          </span>
+        </a>
+        <div>
+          <span class="eyebrow">Private Workspace</span>
+          <h1>{{ "Start tracking spend" if mode == "register" else "Welcome back" }}</h1>
+        </div>
+      </section>
+
+      <section class="auth-panel">
+        {% with messages = get_flashed_messages(with_categories=true) %}
+          {% if messages %}
+            <div class="flash-stack" aria-live="polite">
+              {% for category, message in messages %}
+                <p class="flash {{ category }}">{{ message }}</p>
+              {% endfor %}
+            </div>
+          {% endif %}
+        {% endwith %}
+
+        <form method="post" class="auth-form">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <div>
+            <span class="eyebrow">{{ "Register" if mode == "register" else "Login" }}</span>
+            <h2>{{ "Create your account" if mode == "register" else "Sign in to SpendFlow" }}</h2>
+          </div>
+
+          {% if mode == "register" %}
+            <label>
+              Name
+              <input type="text" name="name" autocomplete="name" required>
+            </label>
+          {% endif %}
+
+          <label>
+            Email
+            <input type="email" name="email" autocomplete="email" required>
+          </label>
+          <label>
+            Password
+            <input type="password" name="password" autocomplete="{{ 'new-password' if mode == 'register' else 'current-password' }}" minlength="8" required>
+          </label>
+          {% if mode == "register" %}
+            <label>
+              Confirm password
+              <input type="password" name="confirm_password" autocomplete="new-password" minlength="8" required>
+            </label>
+          {% endif %}
+
+          <button class="primary-button" type="submit">
+            {{ "Create Account" if mode == "register" else "Sign In" }}
+          </button>
+        </form>
+
+        {% if mode == "register" %}
+          <p class="auth-switch">Already have an account? <a href="{{ url_for('login') }}">Sign in</a></p>
+        {% else %}
+          <p class="auth-switch">New to SpendFlow? <a href="{{ url_for('register') }}">Create an account</a></p>
+        {% endif %}
+      </section>
+    </main>
+  </body>
+</html>

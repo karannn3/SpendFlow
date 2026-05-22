@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Settings | SpendFlow</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
+  </head>
+  <body class="auth-body">
+    <main class="auth-shell settings-shell">
+      <section class="auth-hero">
+        <a class="brand auth-brand" href="{{ url_for('dashboard') }}" aria-label="SpendFlow dashboard">
+          <span class="brand-mark">S</span>
+          <span>
+            <strong>SpendFlow</strong>
+            <small>Expense OS</small>
+          </span>
+        </a>
+        <div>
+          <span class="eyebrow">Account</span>
+          <h1>Settings</h1>
+        </div>
+      </section>
+
+      <section class="auth-panel">
+        {% with messages = get_flashed_messages(with_categories=true) %}
+          {% if messages %}
+            <div class="flash-stack" aria-live="polite">
+              {% for category, message in messages %}
+                <p class="flash {{ category }}">{{ message }}</p>
+              {% endfor %}
+            </div>
+          {% endif %}
+        {% endwith %}
+
+        <form method="post" class="auth-form">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <div>
+            <span class="eyebrow">Profile</span>
+            <h2>Update your account</h2>
+          </div>
+          <label>
+            Name
+            <input type="text" name="name" value="{{ current_user.name }}" autocomplete="name" required>
+          </label>
+          <label>
+            Email
+            <input type="email" value="{{ current_user.email }}" disabled>
+          </label>
+          <label>
+            New password
+            <input type="password" name="password" autocomplete="new-password" minlength="8">
+          </label>
+          <label>
+            Confirm new password
+            <input type="password" name="confirm_password" autocomplete="new-password" minlength="8">
+          </label>
+          <button class="primary-button" type="submit">Save Settings</button>
+        </form>
+        <p class="auth-switch"><a href="{{ url_for('dashboard') }}">Back to dashboard</a></p>
+      </section>
+    </main>
+  </body>
+</html>

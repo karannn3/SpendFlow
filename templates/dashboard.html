@@ -1,0 +1,279 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>SpendFlow | Expense Tracker</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
+  </head>
+  <body>
+    <aside class="sidebar">
+      <a class="brand" href="{{ url_for('dashboard') }}" aria-label="SpendFlow dashboard">
+        <span class="brand-mark">S</span>
+        <span>
+          <strong>SpendFlow</strong>
+          <small>Expense OS</small>
+        </span>
+      </a>
+
+      <nav class="nav" aria-label="Primary">
+        <a class="active" href="{{ url_for('dashboard') }}">Dashboard</a>
+        <a href="#expenses">Expenses</a>
+        <a href="#budgets">Budgets</a>
+        <a href="{{ url_for('settings') }}">Settings</a>
+      </nav>
+
+      <section class="sidebar-panel">
+        <span class="eyebrow">Workspace</span>
+        <strong>{{ current_user.name }}</strong>
+        <p>{{ all_expenses|length }} tracked expense{{ '' if all_expenses|length == 1 else 's' }}</p>
+        <form action="{{ url_for('logout') }}" method="post">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <button class="logout-button" type="submit">Sign Out</button>
+        </form>
+      </section>
+    </aside>
+
+    <main class="app-shell">
+      <header class="topbar">
+        <div>
+          <span class="eyebrow">Finance Dashboard</span>
+          <h1>Expenses</h1>
+        </div>
+        <a class="ghost-button" href="{{ url_for('export_expenses', **filters) }}">Export CSV</a>
+      </header>
+
+      {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+          <div class="flash-stack" aria-live="polite">
+            {% for category, message in messages %}
+              <p class="flash {{ category }}">{{ message }}</p>
+            {% endfor %}
+          </div>
+        {% endif %}
+      {% endwith %}
+
+      <form class="filters filter-panel" action="{{ url_for('dashboard') }}" method="get">
+        <input type="search" name="query" value="{{ filters.query }}" placeholder="Search merchant, note, category" aria-label="Search expenses">
+        <select name="category" aria-label="Filter by category">
+          <option value="">All categories</option>
+          {% for category in categories %}
+            <option value="{{ category }}" {% if category == filters.category %}selected{% endif %}>{{ category }}</option>
+          {% endfor %}
+        </select>
+        <input type="month" name="month" value="{{ filters.month }}" aria-label="Filter by month">
+        <input type="date" name="start_date" value="{{ filters.start_date }}" aria-label="Start date">
+        <input type="date" name="end_date" value="{{ filters.end_date }}" aria-label="End date">
+        <button type="submit">Filter</button>
+        <a class="ghost-button" href="{{ url_for('dashboard') }}">Reset</a>
+      </form>
+
+      <section class="metrics" aria-label="Expense metrics">
+        <article class="metric-card">
+          <span>Total spend</span>
+          <strong>{{ total_spend|money }}</strong>
+        </article>
+        <article class="metric-card">
+          <span>Average expense</span>
+          <strong>{{ average_spend|money }}</strong>
+        </article>
+        <article class="metric-card">
+          <span>Largest expense</span>
+          <strong>{{ largest_expense|money }}</strong>
+        </article>
+        <article class="metric-card">
+          <span>Recurring items</span>
+          <strong>{{ recurring_count }}</strong>
+        </article>
+      </section>
+
+      <section class="content-grid">
+        <form class="panel add-panel" action="{{ url_for('create_expense') }}" method="post">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <div class="panel-header">
+            <div>
+              <span class="eyebrow">Capture</span>
+              <h2>Add Expense</h2>
+            </div>
+          </div>
+
+          <label>
+            Amount
+            <input type="number" name="amount" min="0.01" step="0.01" placeholder="49.99" required>
+          </label>
+          <label>
+            Category
+            <input type="text" name="category" placeholder="Software" list="category-list" required>
+          </label>
+          <datalist id="category-list">
+            {% for category in categories %}
+              <option value="{{ category }}"></option>
+            {% endfor %}
+          </datalist>
+          <label>
+            Merchant
+            <input type="text" name="merchant" placeholder="Vendor or store">
+          </label>
+          <label>
+            Date
+            <input type="date" name="date" value="{{ today }}">
+          </label>
+          <label class="wide">
+            Description
+            <input type="text" name="description" placeholder="What was this for?" required>
+          </label>
+          <label class="checkbox-row wide">
+            <input type="checkbox" name="recurring">
+            Recurring expense
+          </label>
+          <button class="primary-button wide" type="submit">Add Expense</button>
+        </form>
+
+        <section class="panel" id="insights">
+          <div class="panel-header">
+            <div>
+              <span class="eyebrow">Allocation</span>
+              <h2>Category Spend</h2>
+            </div>
+          </div>
+
+          {% if category_totals %}
+            <div class="bars">
+              {% for category, total, share in category_totals %}
+                <div class="bar-row">
+                  <div>
+                    <strong>{{ category }}</strong>
+                    <span>{{ total|money }}</span>
+                  </div>
+                  <div class="bar-track" aria-label="{{ category }} share">
+                    <span style="width: {{ share }}%"></span>
+                  </div>
+                </div>
+              {% endfor %}
+            </div>
+          {% else %}
+            <p class="empty">Add expenses to see category insights.</p>
+          {% endif %}
+        </section>
+      </section>
+
+      <section class="content-grid">
+        <section class="panel" id="budgets">
+          <div class="panel-header">
+            <div>
+              <span class="eyebrow">Controls</span>
+              <h2>Monthly Budgets</h2>
+            </div>
+          </div>
+
+          <form class="budget-form" action="{{ url_for('save_budget') }}" method="post">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <input type="text" name="category" placeholder="Category" list="category-list" required>
+            <input type="number" name="monthly_limit" min="0.01" step="0.01" placeholder="Monthly limit" required>
+            <button type="submit">Save</button>
+          </form>
+
+          {% if budget_status %}
+            <div class="budget-list">
+              {% for budget, spent, share in budget_status %}
+                <div class="budget-item">
+                  <div>
+                    <strong>{{ budget.category }}</strong>
+                    <span>{{ spent|money }} of {{ budget.monthly_limit|money }}</span>
+                  </div>
+                  <div class="bar-track">
+                    <span class="{% if share >= 90 %}danger-bar{% endif %}" style="width: {{ share }}%"></span>
+                  </div>
+                  <form action="{{ url_for('delete_budget', budget_id=budget.id) }}" method="post">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                    <button class="text-button" type="submit">Remove</button>
+                  </form>
+                </div>
+              {% endfor %}
+            </div>
+          {% else %}
+            <p class="empty">Set category budgets to monitor monthly spend.</p>
+          {% endif %}
+        </section>
+
+        <section class="panel">
+          <div class="panel-header">
+            <div>
+              <span class="eyebrow">Trend</span>
+              <h2>Monthly Spend</h2>
+            </div>
+          </div>
+
+          {% if monthly_totals %}
+            <div class="month-chart">
+              {% for month, total, share in monthly_totals %}
+                <div class="month-bar">
+                  <span style="height: {{ share }}%"></span>
+                  <strong>{{ total|money }}</strong>
+                  <small>{{ month }}</small>
+                </div>
+              {% endfor %}
+            </div>
+          {% else %}
+            <p class="empty">Monthly trends appear after expenses are added.</p>
+          {% endif %}
+        </section>
+      </section>
+
+      <section class="panel table-panel" id="expenses">
+        <div class="panel-header">
+          <div>
+            <span class="eyebrow">Ledger</span>
+            <h2>Recent Expenses</h2>
+          </div>
+          <span>{{ expenses|length }} result{{ '' if expenses|length == 1 else 's' }}</span>
+        </div>
+
+        {% if expenses %}
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>Description</th>
+                  <th>Merchant</th>
+                  <th>Category</th>
+                  <th>Type</th>
+                  <th class="amount">Amount</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for expense in expenses %}
+                  <tr>
+                    <td>{{ expense.date.isoformat() }}</td>
+                    <td>{{ expense.description }}</td>
+                    <td>{{ expense.merchant }}</td>
+                    <td><span class="tag">{{ expense.category }}</span></td>
+                    <td>{{ "Recurring" if expense.recurring else "One-time" }}</td>
+                    <td class="amount">{{ expense.amount|money }}</td>
+                    <td>
+                      <form action="{{ url_for('delete_expense', expense_id=expense.id) }}" method="post">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                        <button class="icon-button" type="submit" aria-label="Delete expense">&times;</button>
+                      </form>
+                    </td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        {% else %}
+          <p class="empty">No expenses match the current view.</p>
+        {% endif %}
+      </section>
+
+      {% if config.ENABLE_DEMO_SEED %}
+        <form action="{{ url_for('seed_demo_data') }}" method="post">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <button type="submit">Add Demo Data</button>
+        </form>
+      {% endif %}
+    </main>
+  </body>
+</html>
